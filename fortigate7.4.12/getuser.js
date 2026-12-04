@@ -35,17 +35,37 @@ try {
     // 4. 按二进制 0 切分，逐个检查
     //    唯一丢弃规则：包含不可打印字符的字段
     const fields = coreData.split('\x00');
-
+	
     const tokens = [];
     for (const f of fields) {
-        if (/[^\x20-\x7E]/.test(f)) continue;   // 含不可打印字符 → 丢弃
+		let isUsername = false;
+        
+        // 将字符串转回 Buffer 来查十六进制特征，或者直接查转义字符串
+        if (f.includes('\x02AD\\')) {
+            isUsername = true;
+        }
+        if (/[^\x20-\x7E]|[.,&*()]/.test(f)&& !isUsername) 
+			continue;   // 含不可打印字符 → 丢弃
         const t = f.trim();
-        if (t.length === 0) continue;           // 空串丢弃（0x00 连续出现产生的）
-        tokens.push(t);
+		
+        if (t.length === 0) 
+			continue;           // 空串丢弃（0x00 连续出现产生的）
+		
+		if (isUsername) {
+            // 提取去掉不可见字符后的真实用户名（如果 \x02ADE 是前缀，也许你需要截取）
+            // 这里假设直接保留整个字符串，或者去掉前面的 \x02
+            let cleanUser = t.replace(/^[\x00-\x1F\x7F]+/, ''); // 去掉不可见字符
+            tokens.push(cleanUser); 
+        } else  {
+            // 这是紧随其后的密码
+            tokens.push(t);
+        }
+
+		//console.log(`[debug] f: ${f}`);
     }
 
-    console.log(`[debug] tokens: ${tokens.length}`);
-    tokens.forEach((t, i) => console.log(`  [${i}] "${t}"`));
+    //console.log(`[debug] tokens: ${tokens.length}`);
+    //tokens.forEach((t, i) => console.log(`  [${i}] "${t}"`));
 
     // 5. 两两配对
     const accounts = [];
